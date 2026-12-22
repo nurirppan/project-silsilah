@@ -6,7 +6,8 @@ Keputusan dan progres proyek ini dicatat di repo privat `nurirppan/project-shari
 langkah 3.
 
 1. Belum ada folder `project-sharing-context`? Sambungkan dulu:
-   - di sesi cloud: `add_repo` untuk `nurirppan/project-sharing-context` (`access: push`), lalu clone dan daftarkan;
+   - di sesi cloud: `add_repo` untuk `nurirppan/project-sharing-context`, lalu clone dan daftarkan. Aksesnya wajib `push`,
+     jangan `read`, walaupun pertanyaannya cuma minta dibaca: inti obrolannya nanti disimpan ke repo itu;
    - di laptop: `git clone https://github.com/nurirppan/project-sharing-context.git` di sebelah folder repo ini.
 2. Jalankan `python3 <folder itu>/.claude/hooks/konteks.py baca`, lalu ikuti petunjuk yang muncul dan `CLAUDE.md` di
    sana.

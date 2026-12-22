@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Silsilah keluarga</title>
+<meta name="claude:search" content="Aplikasi silsilah keluarga berbahasa Indonesia untuk menyusun pohon trah bernomor, menghitung sebutan kekerabatan Indonesia dan Jawa seperti Pakdhe, Paklik, ipar, besan, dan biras, serta mengumpulkan data kerabat lewat pesan WhatsApp. Tampilannya pohon keturunan berwarna per cabang dengan panel edit di samping, plus kalkulator reuni dari nomor trah, weton, haul, spanduk pohon, dan name tag ber-QR. Sejenis aplikasi family tree atau genealogi.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+  <claude-header id="top">
+    <a class="brand" href="#pohon" aria-label="Silsilah, ke pohon">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="#ffffff" opacity=".12"/><path d="M20 11v8M12 27v-4h16v4M20 19v4" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="20" cy="10" r="4" fill="#ff8c42"/><circle cx="12" cy="29" r="3.4" fill="#fff"/><circle cx="20" cy="29" r="3.4" fill="#fff"/><circle cx="28" cy="29" r="3.4" fill="#fff"/></svg>
+      <span><b>Silsilah</b><small id="trahTitle">Pohon keluarga</small></span>
+    </a>
+    <nav id="nav" aria-label="Menu utama">
+      <a href="#pohon" data-v="pohon">Pohon</a>
+      <a href="#panggilan" data-v="panggilan">Panggilan</a>
+      <a href="#kiriman" data-v="kiriman">Kiriman <span class="badge" id="inboxBadge" hidden></span></a>
+      <a href="#reuni" data-v="reuni">Reuni</a>
+      <a href="#cetak" data-v="cetak">Cetak</a>
+      <a href="#data" data-v="data">Data</a>
+    </nav>
+    <span id="saveState" class="savestate" role="status"></span>
+  </claude-header>
+  <div id="notice" class="notice" hidden></div>
+
+  <main>
+    <!-- POHON -->
+    <section id="v-pohon" class="view" aria-label="Pohon keluarga">
+      <div class="toolbar" id="treeBar">
+        <div class="search grow">
+          <input type="search" id="treeSearch" placeholder="Cari nama, ejaan lama juga bisa" autocomplete="off" aria-label="Cari nama">
+          <div class="sugg" id="treeSugg" hidden></div>
+        </div>
+        <span class="egochip" id="egoChip"></span>
+        <button class="btn sm" id="btnSpouses" aria-pressed="true" type="button">Pasangan: tampil</button>
+        <button class="btn sm" id="btnList" type="button">Daftar</button>
+      </div>
+      <div class="viewport" id="viewport" tabindex="0" aria-label="Kanvas pohon. Seret untuk menggeser, tombol plus dan minus untuk memperbesar.">
+        <div class="stage" id="stage"></div>
+        <div class="zoom">
+          <button class="btn" id="zIn" type="button" aria-label="Perbesar">+</button>
+          <button class="btn" id="zOut" type="button" aria-label="Perkecil">−</button>
+          <button class="btn sm txt" id="zFit" type="button" aria-label="Tampilkan seluruh pohon">Pas</button>
+        </div>
+        <div class="floating" id="floating"></div>
+      </div>
+      <div class="page" id="treeList" hidden></div>
+      <div class="empty" id="treeEmpty" hidden></div>
+    </section>
+
+    <!-- PANGGILAN -->
+    <section id="v-panggilan" class="view" hidden>
+      <div class="page">
+        <h1>Manggilnya apa?</h1>
+        <p class="lead">Pilih dua orang. Aplikasi menelusuri jalur keluarga, lalu memberi sebutan dalam bahasa Indonesia dan Jawa, lengkap dengan urutan lahir (Pakdhe atau Paklik, Mas atau Dhik).</p>
+        <div class="pickers">
+          <div class="search"><label for="pA">Saya</label><input type="search" id="pA" placeholder="Ketik nama" autocomplete="off"><div class="sugg" hidden></div></div>
+          <button class="btn swap" id="pSwap" type="button" aria-label="Tukar">Tukar</button>
+          <div class="search"><label for="pB">Dia</label><input type="search" id="pB" placeholder="Ketik nama" autocomplete="off"><div class="sugg" hidden></div></div>
+        </div>
+        <div id="pAnswer"></div>
+        <div class="sec rels" id="pAll"></div>
+      </div>
+    </section>
+
+    <!-- KIRIMAN -->
+    <section id="v-kiriman" class="view" hidden>
+      <div class="page">
+        <h1>Kiriman data dari kerabat</h1>
+        <p class="lead">Kerabat tidak perlu punya akun atau memasang aplikasi. Mereka mengisi form singkat, mengirimnya lewat WhatsApp ke kamu, lalu kamu menempelkan pesannya di sini untuk ditinjau.</p>
+        <ol class="steps">
+          <li>Kirim link form ke grup atau japri keluarga.</li>
+          <li>Kerabat mengisi data dirinya, pasangan, dan anak, lalu menekan Kirim lewat WhatsApp.</li>
+          <li>Salin pesan balasan dan tempelkan di kotak di bawah.</li>
+          <li>Periksa, cocokkan dengan pohon, lalu terapkan.</li>
+        </ol>
+        <div class="grid2 sec">
+          <div class="box" id="inviteBox"></div>
+          <div class="box">
+            <h2>Tempel pesan WhatsApp</h2>
+            <p class="muted">Boleh beberapa pesan sekaligus. Yang dibaca hanya baris kode <code>SILSILAH:v1:…</code>.</p>
+            <label for="pasteBox">Isi pesan</label>
+            <textarea id="pasteBox" placeholder="Tempel pesan dari kerabat di sini"></textarea>
+            <div class="row" style="margin-top:10px"><button class="btn pri" id="pasteRead" type="button">Baca kiriman</button><span class="muted" id="pasteMsg"></span></div>
+          </div>
+        </div>
+        <div class="sec" id="inboxList"></div>
+      </div>
+    </section>
+
+    <!-- REUNI -->
+    <section id="v-reuni" class="view" hidden>
+      <div class="page">
+        <h1>Mode reuni</h1>
+        <p class="lead" id="reuniLead">Cukup dengan nomor trah di name tag, siapa pun bisa tahu harus memanggil apa. Tidak perlu internet atau data lengkap: hitungannya dari nomor saja.</p>
+        <div class="reuni-in">
+          <div class="box">
+            <h3>Aku</h3>
+            <label for="rA">Nomor trahku</label>
+            <input type="text" id="rA" class="bignum" inputmode="decimal" placeholder="1.3.2" autocomplete="off">
+            <div class="row" style="margin-top:8px"><div class="seg" id="rAg" role="group" aria-label="Jenis kelaminku"><button type="button" data-g="L" aria-pressed="false">Laki-laki</button><button type="button" data-g="P" aria-pressed="false">Perempuan</button></div></div>
+            <label class="inline"><input type="checkbox" id="rAs"> Aku pasangan (suami/istri) dari nomor ini</label>
+          </div>
+          <div class="box">
+            <h3>Dia</h3>
+            <label for="rB">Nomor trah dia</label>
+            <input type="text" id="rB" class="bignum" inputmode="decimal" placeholder="1.2.1" autocomplete="off">
+            <div class="row" style="margin-top:8px"><div class="seg" id="rBg" role="group" aria-label="Jenis kelamin dia"><button type="button" data-g="L" aria-pressed="false">Laki-laki</button><button type="button" data-g="P" aria-pressed="false">Perempuan</button></div></div>
+            <label class="inline"><input type="checkbox" id="rBs"> Dia pasangan dari nomor ini</label>
+          </div>
+        </div>
+        <div id="rAnswer"></div>
+        <div class="sec box">
+          <h2>Cara baca nomor trah</h2>
+          <p>Cikal bakal bernomor 1. Anaknya 1.1, 1.2, 1.3 sesuai urutan lahir. Cucu dari anak ketiga: 1.3.1, 1.3.2, dan seterusnya. Pasangan memakai nomor suami atau istrinya dengan tanda “pasangan dari”.</p>
+          <p class="muted">Urutan lahir di nomor dipakai untuk menentukan Pakdhe/Paklik dan Mas/Dhik menurut awu (garis senioritas), bukan umur orangnya.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- CETAK -->
+    <section id="v-cetak" class="view" hidden>
+      <div class="page">
+        <h1>Cetak untuk acara keluarga</h1>
+        <p class="lead">Semua cetakan otomatis menyembunyikan tanggal lahir anggota yang masih hidup, nomor WA, catatan, dan hubungan yang ditandai rahasia.</p>
+        <div class="printcards" id="printCards"></div>
+      </div>
+    </section>
+
+    <!-- DATA -->
+    <section id="v-data" class="view" hidden>
+      <div class="page" id="dataPage"></div>
+    </section>
+
+    <!-- FORM KERABAT -->
+    <section id="v-isi" class="view" hidden>
+      <div class="page isi" id="isiPage"></div>
+    </section>
+  </main>
+</div>
+
+<aside id="panel" class="panel" hidden aria-label="Data orang"></aside>
+<div id="dialog" class="dialog" hidden role="dialog" aria-modal="true" aria-labelledby="dlgTitle"><div class="in" id="dialogIn"></div></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

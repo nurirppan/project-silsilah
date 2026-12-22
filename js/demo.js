@@ -1,5 +1,5 @@
 // Data contoh untuk mode demo dan tombol "Lihat contoh". Semua orang, nama, tempat, dan tanggal di sini
-// fiktif. Dibangun di atas sampleData (yang juga dipakai tes) lalu dilengkapi: enam generasi, anak angkat
+// fiktif. Dibangun di atas sampleData (yang juga dipakai tes) lalu dilengkapi: lima generasi, anak angkat
 // yang dirahasiakan, ibu tiri, saudara susuan, anak kembar, cerai lalu menikah lagi, wafat baru-baru ini
 // (supaya jadwal selamatan terlihat), dan kiriman WhatsApp yang menunggu ditinjau.
 

@@ -7,6 +7,9 @@ import { initTree, renderTree } from './tree.js';
 import { initPanel, openPanel, closePanel, refreshPanel, flushPanel, panelOpenId } from './panel.js';
 import { initViews, renderPanggilan, renderKiriman, renderReuni, renderCetak, renderData, reuniState, setReuniState } from './views.js';
 import { renderIsi, isiState, setIsiState } from './isi.js';
+import { isDemoUrl, inviteQuery } from './links.js';
+import { demoData, DEMO_EGO_NAME } from './demo.js';
+import { uid } from './util.js';
 
 const VIEWS = ['pohon', 'panggilan', 'kiriman', 'reuni', 'cetak', 'data', 'isi'];
 let raf = 0;
@@ -36,7 +39,7 @@ const PRIVATE_VIEWS = ['panggilan', 'kiriman', 'cetak', 'data'];
 function renderHeader() {
   const m = S.data.meta;
   const locked = !!S.store?.locked;
-  $('#trahTitle').textContent = m.trahName || (locked && S.store.state.gate?.trahName) || 'Pohon keluarga';
+  $('#trahTitle').textContent = m.trahName || (locked && S.store.state.gate?.trahName) || (S.view === 'isi' && inviteQuery(location.search).trah) || 'Pohon keluarga';
   document.body.classList.toggle('locked', locked);
   if (locked && PRIVATE_VIEWS.includes(S.view)) { location.hash = '#pohon'; }
   const n = Object.values(S.data.inbox).filter(i => i.status === 'baru').length;
@@ -74,6 +77,7 @@ function showView(v, hash = location.hash) {
 
 function statusText(st) {
   if (st.mode === 'loading' || !st.loaded) return st.slow ? 'Menunggu sambungan…' : 'Memuat…';
+  if (st.mode === 'demo') return 'Data contoh';
   if (S.store?.locked) return 'Akses terbatas';
   if (st.readOnly) return 'Hanya baca';
   if (st.mode === 'memory') return 'Belum tersimpan';
@@ -95,6 +99,15 @@ function onStatus(st) {
     $('#useDb').onclick = () => { const d = lateDb; lateDb = null; S.store.startDb(d); };
     return;
   }
+  if (!msg && st.mode === 'demo') {
+    nt.hidden = false;
+    nt.classList.add('demo');
+    nt.innerHTML = '<span><b>Mode contoh.</b> Semua orang di sini fiktif. Silakan coba apa saja: perubahan tidak disimpan dan hilang saat halaman ditutup.</span> <a class="btn sm" id="demoExit">Mulai silsilahku sendiri</a>';
+    $('#demoExit').href = location.pathname + '#pohon';
+    schedule();
+    return;
+  }
+  nt.classList.remove('demo');
   nt.hidden = !msg;
   if (msg) {
     nt.textContent = msg;
@@ -108,7 +121,17 @@ function onStatus(st) {
   schedule();
 }
 
+// Mode contoh: data fiktif di memori, tidak menyentuh data yang tersimpan di browser ini.
+function startDemo() {
+  const d = demoData(() => uid());
+  S.store.startDemo(d);
+  const ego = Object.values(d.people).find(p => p.name === DEMO_EGO_NAME);
+  if (ego) S.ego = ego.id;
+  derive(); schedule();
+}
+
 async function chooseBackend() {
+  if (!inClaude() && isDemoUrl(location.search)) { startDemo(); return; }
   if (!inClaude()) { S.store.startLocal(); return; }
   const dbp = Promise.resolve().then(() => window.claude.use('db')).catch(() => null);
   const timeout = new Promise(r => setTimeout(() => r('timeout'), 6000));
@@ -158,6 +181,33 @@ function start(hot) {
     if (S.store.loaded) setTimeout(reopen, 50); else setTimeout(reopen, 1500);
   }).catch(e => toast('Gagal memuat penyimpanan: ' + (e?.message || e), { err: true }));
 }
+
+// Di web biasa (GitHub Pages dan sejenisnya): pasang manifest dan service worker supaya aplikasi bisa
+// dipasang di layar utama HP dan tetap terbuka tanpa sinyal. Tidak dipakai di dalam Claude.
+function setupWebApp() {
+  if (inClaude()) return;
+  const m = document.createElement('link');
+  m.rel = 'manifest'; m.href = 'manifest.json';
+  document.head.append(m);
+  if ('serviceWorker' in navigator && window.isSecureContext && /^https?:$/.test(location.protocol)) {
+    navigator.serviceWorker.register('sw.js').catch(() => { /* tanpa mode offline pun aplikasi tetap jalan */ });
+  }
+  const box = $('#reuniInstall');
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (standalone) return;
+  const show = html => { box.innerHTML = html; box.hidden = false; };
+  addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    show('<h2>Pasang di HP</h2><p class="muted">Simpan ke layar utama supaya mode reuni bisa dibuka cepat dan tetap jalan tanpa sinyal di tempat acara.</p><button class="btn pri" type="button" id="doInstall">Pasang aplikasi</button>');
+    $('#doInstall').onclick = async () => { e.prompt(); await e.userChoice.catch(() => null); box.hidden = true; };
+  });
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent)) {
+    show('<h2>Pasang di iPhone</h2><p class="muted">Di Safari, tekan tombol Bagikan lalu “Tambahkan ke Layar Utama”. Mode reuni tetap jalan tanpa sinyal setelah pernah dibuka sekali.</p>');
+  }
+  addEventListener('appinstalled', () => { box.hidden = true; toast('Aplikasi terpasang di layar utama.'); });
+}
+
+setupWebApp();
 
 const hot = window.claude?.hot;
 if (hot?.ready) hot.ready(start); else start(hot?.data ?? {});

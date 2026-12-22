@@ -1,9 +1,11 @@
 // Tampilan Panggilan, Kiriman, Reuni, Cetak, dan Data.
 
 import { esc, formatDate, uid, todayLocal } from './util.js';
-import { displayName, shortName, isDead, emptyData, sampleData } from './model.js';
+import { displayName, shortName, isDead, emptyData } from './model.js';
+import { demoData } from './demo.js';
 import { relate, relateAll, relateNumbers, parseNum } from './kinship.js';
-import { extractPayloads, planFor, candidates, inviteHash, normalizeWa } from './intake.js';
+import { extractPayloads, planFor, candidates, normalizeWa } from './intake.js';
+import { appBase, inviteUrl, usingDefaultBase, PUBLIC_APP_URL } from './links.js';
 import { backupJson, parseBackup, toGedcom, fromGedcom, treeSvg, svgToPng, nameTagsHtml, bukuTrahHtml, cheatSheetHtml, groupRelatives, tagPeople, parseKHash, cmpNum } from './exports.js';
 import { S, canEdit, setEgo, label, addPerson, updatePerson, addLink, addUnion, defaultCoParent } from './state.js';
 import { $, $$, ask, toast, attachPicker, saveFile, copyText, readFileText, inClaude } from './ui.js';
@@ -82,8 +84,14 @@ ${groupRelatives(rows.map(r => ({ ...r, id: r.pid }))).map(gr => `<h3>${esc(gr.n
 const review = new Map(); // id kiriman -> pilihan admin
 
 function baseUrl() {
-  const u = (S.data.meta.appUrl || '').trim().replace(/#.*$/, '');
-  return /^https?:\/\//i.test(u) ? u : '';
+  return appBase(S.data.meta, { inClaude: inClaude() });
+}
+
+function groupInvite() {
+  const trah = S.data.meta.trahName || '';
+  const link = inviteUrl(baseUrl(), { wa: S.data.meta.adminWa, trah });
+  const msg = `Assalamu'alaikum dan salam sejahtera. Aku sedang merapikan silsilah ${trah || 'keluarga kita'}. Mohon bantuannya mengisi data keluarga masing-masing (pasangan dan anak) lewat link ini, cukup 2 menit. Hasilnya akan terkirim ke aku lewat WhatsApp:\n${link}`;
+  return { link, msg };
 }
 
 function initKiriman() {
@@ -109,21 +117,14 @@ function initKiriman() {
 }
 
 function inviteHtml() {
-  const base = baseUrl();
-  const trah = S.data.meta.trahName || 'keluarga kita';
-  if (!base) {
-    return `<h2>Link form isi data</h2>
-<p>Form ini perlu alamat web yang bisa dibuka kerabat dari HP mereka sendiri. Halaman di Claude hanya bisa dibuka kamu dan orang yang kamu undang.</p>
-<p class="muted">Pilihan: simpan aplikasi ini di hosting gratis (misalnya GitHub Pages) lalu isi alamatnya di menu Data, atau isi form di HP ini bersama kerabat saat bertemu.</p>
-<div class="row"><a class="btn" href="#isi">Buka form di perangkat ini</a><a class="btn ghost" href="#data">Isi alamat web</a></div>`;
-  }
-  const link = base + inviteHash('', S.data.meta.adminWa);
-  const msg = `Assalamu'alaikum dan salam sejahtera. Aku sedang merapikan silsilah ${trah}. Mohon bantuannya mengisi data keluarga masing-masing (pasangan dan anak) lewat link ini, cukup 2 menit. Hasilnya akan terkirim ke aku lewat WhatsApp:\n${link}`;
+  const { msg } = groupInvite();
+  const dflt = inClaude() && usingDefaultBase(S.data.meta, { inClaude: true });
   return `<h2>Link form isi data</h2>
 <p>Bagikan ke grup keluarga. Untuk satu orang tertentu, buka orangnya di pohon lalu pilih “Minta isi data via WA”: link pribadinya langsung tersambung ke data orang itu.</p>
 <div class="msg" id="invMsg"></div>
-<div class="row" style="margin-top:10px"><button class="btn pri" type="button" id="invCopy">Salin pesan</button><a class="btn" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Bagikan ke WhatsApp</a></div>
-${S.data.meta.adminWa ? '' : '<p class="hint">Isi nomor WA penerima di menu Data supaya kiriman langsung tertuju ke kamu.</p>'}`;
+<div class="row" style="margin-top:10px"><button class="btn pri" type="button" id="invCopy">Salin pesan</button><a class="btn" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Bagikan ke WhatsApp</a><a class="btn ghost" href="#isi">Isi bersama di perangkat ini</a></div>
+${S.data.meta.adminWa ? '' : '<p class="hint">Isi nomor WA penerima di menu Data supaya kiriman langsung tertuju ke kamu.</p>'}
+${dflt ? `<p class="hint">Link memakai alamat publik aplikasi ini, ${esc(PUBLIC_APP_URL)}. Kalau kamu memasangnya di alamat lain, isi di menu Data.</p>` : ''}`;
 }
 
 function fieldRows(item, selfId) {
@@ -167,9 +168,11 @@ function inboxItemHtml(item) {
   const fields = c.self !== 'new' ? fieldRows(item, c.self) : [];
   const parents = c.self === 'new' ? parentCandidates(pl) : [];
   const person = (x) => [x.g, x.b && `lahir ${formatDate(x.b, x.ba)}`, x.d && 'sudah wafat'].filter(Boolean).join(', ');
+  const mism = pl.a && S.data.people[pl.a] ? planFor(S.data, S.g, pl).anchorMismatch : null;
   return `<div class="inbox-item" data-ib="${esc(item.id)}">
 <h3>${esc(pl.s.n)} <small>dikirim ${esc(sent)}</small> ${pl.ok ? '<span class="tag ok">setuju dicatat</span>' : '<span class="tag new">tanpa persetujuan</span>'}</h3>
 ${pl.f || pl.m ? `<p class="muted" style="margin:4px 0 8px">Orang tua: ${esc([pl.f && `ayah ${pl.f}`, pl.m && `ibu ${pl.m}`].filter(Boolean).join(', '))}</p>` : ''}
+${mism ? `<p class="callout warn">Link ini dikirim untuk ${esc(displayName(S.data.people[mism]))}, tapi yang mengisi menulis nama ${esc(pl.s.n)}. Mungkin link-nya diteruskan ke saudara; pastikan pilihan di bawah benar.</p>` : ''}
 <div class="chg"><div class="what"><b>Siapa dia di pohon?</b><small>Aplikasi mencocokkan nama, termasuk ejaan lama.</small></div>
 <select data-self aria-label="Orang yang cocok"${ro}>${selfOpts.map(o => `<option value="${esc(o.id)}"${c.self === o.id ? ' selected' : ''}>${esc(label(o.id))} (${Math.round(o.score * 100)}% mirip)</option>`).join('')}<option value="new"${c.self === 'new' ? ' selected' : ''}>Orang baru</option></select></div>
 ${c.self === 'new' ? `<div class="chg"><div class="what"><b>Sambungkan sebagai anak dari</b><small>Calon dari nama orang tua yang dia tulis.</small></div><select data-parent aria-label="Orang tua"${ro}><option value="">Jangan sambungkan dulu</option>${parents.map(o => `<option value="${esc(o.id)}"${c.parent === o.id ? ' selected' : ''}>${esc(label(o.id))}</option>`).join('')}</select></div>` : ''}
@@ -245,9 +248,7 @@ export function renderKiriman(force = false) {
   $('#inviteBox').innerHTML = inviteHtml();
   const inv = $('#invMsg');
   if (inv) {
-    const base = baseUrl();
-    const link = base + inviteHash('', S.data.meta.adminWa);
-    const msg = `Assalamu'alaikum dan salam sejahtera. Aku sedang merapikan silsilah ${S.data.meta.trahName || 'keluarga kita'}. Mohon bantuannya mengisi data keluarga masing-masing (pasangan dan anak) lewat link ini, cukup 2 menit. Hasilnya akan terkirim ke aku lewat WhatsApp:\n${link}`;
+    const { msg } = groupInvite();
     inv.textContent = msg;
     $('#invCopy').onclick = () => copyText(msg, 'Pesan tersalin. Tempel di grup WhatsApp keluarga.');
   }
@@ -419,7 +420,7 @@ ${cb('livingYears', 'Tampilkan tahun lahir anggota yang masih hidup')}
     catch (e) { toast('Gagal membuat PNG: ' + e.message, { err: true }); }
     b.disabled = false; b.textContent = 'Unduh PNG';
   };
-  $('#dlTags').onclick = () => saveFile(`name-tag-${title}.html`, nameTagsHtml(S.data, { livingOnly: printOpt.livingOnly, qr: printOpt.qr && !!base }), 'text/html');
+  $('#dlTags').onclick = () => saveFile(`name-tag-${title}.html`, nameTagsHtml(S.data, { livingOnly: printOpt.livingOnly, qr: printOpt.qr && !!base, base }), 'text/html');
   $('#dlBuku').onclick = () => saveFile(`buku-${title}.html`, bukuTrahHtml(S.data, { livingYears: printOpt.livingYears }), 'text/html');
   attachPicker($('#ctkWho'), { onPick: (id, input) => { printOpt.contekan = id; input.value = label(id); $('#dlCtk').disabled = false; } });
   $('#dlCtk').onclick = () => {
@@ -449,8 +450,8 @@ export function renderData() {
   <div class="search"><label for="dRoot">Cikal bakal (pangkal pohon)</label><input type="search" id="dRoot" value="${root ? esc(label(root.id)) : ''}" placeholder="Cari nama" autocomplete="off"${ro}><div class="sugg" hidden></div></div>
   <label for="dCulture">Sebutan kekerabatan</label>
   <select id="dCulture"${ro}><option value="jw"${m.culture !== 'id' ? ' selected' : ''}>Bahasa Indonesia dan Jawa</option><option value="id"${m.culture === 'id' ? ' selected' : ''}>Bahasa Indonesia saja</option></select>
-  <label for="dUrl">Alamat web aplikasi (untuk link form dan QR)</label><input type="url" id="dUrl" value="${esc(m.appUrl || '')}" placeholder="https://namamu.github.io/silsilah/"${ro}>
-  <div class="hint">Isi kalau aplikasi ini juga kamu pasang di hosting publik, misalnya GitHub Pages. Halaman artifact Claude tidak bisa dibuka kerabat yang tidak diundang.</div>
+  <label for="dUrl">Alamat web aplikasi (untuk link form dan QR)</label><input type="url" id="dUrl" value="${esc(m.appUrl || '')}" placeholder="${esc(inClaude() ? PUBLIC_APP_URL : baseUrl())}"${ro}>
+  <div class="hint">Kosongkan untuk memakai ${inClaude() ? 'alamat publik bawaan di atas' : 'alamat halaman ini'}. Isi hanya kalau aplikasinya kamu pasang di alamat lain, misalnya domain sendiri.</div>
   <label for="dWa">Nomor WA penerima kiriman</label><input type="tel" id="dWa" value="${esc(m.adminWa || '')}" placeholder="0812…"${ro}>
   <div class="hint">Ikut tertulis di link form supaya kiriman langsung tertuju ke nomor ini.</div>
   <label class="inline"><input type="checkbox" id="dDay1"${m.countDeathDay !== false ? ' checked' : ''}${ro}> Hari wafat dihitung hari ke-1 (selamatan 3, 7, 40, 100, 1000 hari)</label>
@@ -459,7 +460,7 @@ export function renderData() {
 <div class="box"><h2>Penyimpanan</h2><div id="dStatus"></div>
   <div class="row" style="margin-top:10px"><button class="btn pri" type="button" id="dBackup">Unduh cadangan (JSON)</button><label class="btn" for="dRestore" style="margin:0">Pulihkan dari cadangan</label><input type="file" id="dRestore" accept=".json,application/json" hidden${ro}></div>
   <div class="row" style="margin-top:10px"><button class="btn" type="button" id="dGedOut">Ekspor GEDCOM</button><label class="btn" for="dGedIn" style="margin:0">Impor GEDCOM</label><input type="file" id="dGedIn" accept=".ged,.gedcom,.txt,text/plain" hidden${ro}></div>
-  <p class="hint">GEDCOM adalah format standar aplikasi silsilah seperti MyHeritage, FamilySearch, dan Gramps. Berkas ekspor bernama .ged.txt; hapus akhiran .txt kalau aplikasi tujuan memintanya.</p>
+  <p class="hint">GEDCOM adalah format standar aplikasi silsilah seperti MyHeritage, FamilySearch, dan Gramps. ${inClaude() ? 'Dari Claude, berkas ekspor bernama .ged.txt; hapus akhiran .txt kalau aplikasi tujuan memintanya.' : ''}</p>
   <div id="dMigrate"></div>
 </div>
 <div class="box"><h2>Privasi</h2>
@@ -525,7 +526,8 @@ function bindData() {
   attachPicker($('#dRoot'), { onPick: (id, input) => { input.value = label(id); setMeta({ rootId: id }); S.tree.fitted = false; toast('Cikal bakal diganti.'); } });
   $('#dReveal').onchange = e => { S.reveal = e.target.checked; lsSet('silsilah.reveal', S.reveal ? '1' : '0'); hooks.changed?.(); };
   $('#dBackup').onclick = () => saveFile(`cadangan-${fname(S.data.meta.trahName || 'silsilah')}-${todayLocal()}.json`, backupJson(S.data), 'application/json');
-  $('#dGedOut').onclick = () => saveFile(`${fname(S.data.meta.trahName || 'silsilah')}.ged.txt`, toGedcom(S.data), 'text/plain');
+  // Di Claude unduhan .ged tidak diizinkan, jadi diberi akhiran .txt; di web biasa pakai .ged.
+  $('#dGedOut').onclick = () => saveFile(`${fname(S.data.meta.trahName || 'silsilah')}.ged${inClaude() ? '.txt' : ''}`, toGedcom(S.data), inClaude() ? 'text/plain' : 'text/vnd.familysearch.gedcom');
   $('#dRestore').onchange = async e => {
     const f = e.target.files[0]; e.target.value = '';
     if (!f) return;
@@ -554,11 +556,11 @@ function bindData() {
       const ok = await ask({ title: 'Ganti dengan data contoh?', body: `${has} orang yang ada sekarang akan diganti keluarga fiktif. Unduh cadangan dulu kalau perlu.`, ok: 'Ganti', danger: true });
       if (!ok) return;
     }
-    runReplace(sampleData(() => uid()), 'Data contoh dimuat. Ini keluarga fiktif.');
+    runReplace(demoData(() => uid()), 'Data contoh dimuat. Ini keluarga fiktif.');
   };
   $('#dWipe').onclick = async () => {
     const ok = await ask({ title: 'Hapus semua data?', body: 'Semua orang, hubungan, pernikahan, kiriman, dan pengaturan trah akan dihapus. Tidak bisa dibatalkan.', ok: 'Hapus semua', danger: true, typeToConfirm: 'HAPUS' });
     if (ok) runReplace(emptyData(), 'Semua data dihapus.');
   };
-  void isDead; void cmpNum; void inClaude; void displayName; void relate;
+  void isDead; void cmpNum; void displayName; void relate;
 }

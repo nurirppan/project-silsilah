@@ -2,6 +2,7 @@
 // - "db": database artifact Claude (pribadi: hanya pemilik dan Editor yang bisa membaca/menulis)
 // - "local": localStorage browser ini (dipakai saat aplikasi dibuka di luar Claude atau tanpa login)
 // Kalau localStorage pun ditolak, mode "memory": data hilang saat halaman ditutup.
+// Mode "demo" (alamat berisi ?demo): data contoh di memori saja, tidak menyentuh data tersimpan.
 // Satu dokumen per orang, per hubungan, per pernikahan, per kiriman; pengaturan di meta/main.
 
 import { emptyData } from './model.js';
@@ -56,6 +57,13 @@ export function createStore({ onChange, onStatus }) {
     const snap = localSnapshot();
     if (snap) st.data = snap;
     st.mode = lsSet('silsilah.probe', '1') ? 'local' : 'memory';
+    st.loaded = true;
+    status(); notify();
+  }
+
+  function startDemo(data) {
+    st.data = normalize(data);
+    st.mode = 'demo';
     st.loaded = true;
     status(); notify();
   }
@@ -206,6 +214,8 @@ export function createStore({ onChange, onStatus }) {
     canEdit() { return st.loaded && !st.readOnly && st.mode !== 'loading' && !api.locked; },
     startLocal,
     startDb,
+    startDemo,
+    get demo() { return st.mode === 'demo'; },
     clearError() { st.error = ''; status(); },
 
     put(col, obj) {

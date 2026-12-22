@@ -128,7 +128,14 @@ export function candidates(data, name, { limit = 5, min = 0.72, filter } = {}) {
 // Perkiraan rencana penerapan: siapa "diri sendiri" di pohon, dan anak/pasangan mana yang sudah ada.
 export function planFor(data, g, payload) {
   const plan = { selfId: null, selfMatches: [], spouse: [], children: [] };
-  if (payload.a && data.people[payload.a]) plan.selfId = payload.a;
+  if (payload.a && data.people[payload.a]) {
+    // Link pribadi bisa diteruskan ke saudara atau pasangan. Jangkar hanya dipakai kalau nama pengisi
+    // masih mirip orang yang dituju (nama depan saja sudah cukup); kalau tidak, cocokkan dari nama.
+    const ap = data.people[payload.a];
+    const sim = Math.max(similarity(payload.s.n, ap.name), ap.nick ? similarity(payload.s.n, ap.nick) : 0);
+    if (sim >= 0.45) plan.selfId = payload.a;
+    else plan.anchorMismatch = payload.a;
+  }
   plan.selfMatches = candidates(data, payload.s.n);
   if (!plan.selfId) {
     // Nama mirip saja belum cukup (bisa ada dua "Budi Santoso"). Terima kalau nama orang tua cocok,

@@ -4,9 +4,10 @@ import { esc, parseFlexDate, formatDate, dateInputValue, todayLocal } from './ut
 import { displayName, lifeYears, isDead, LINK_TYPES } from './model.js';
 import { relate } from './kinship.js';
 import { weton, hijriText, jawaText, selamatan, nextHaul, findWetonDates, HARI, PASARAN, SASI } from './calendar.js';
-import { inviteHash, normalizeWa } from './intake.js';
+import { normalizeWa } from './intake.js';
+import { appBase, inviteUrl } from './links.js';
 import { S, canEdit, setEgo, addPerson, updatePerson, addLink, addUnion, removePerson, nextOrder, defaultCoParent, label } from './state.js';
-import { $, $$, ask, toast, attachPicker, copyText } from './ui.js';
+import { $, $$, ask, toast, attachPicker, copyText, inClaude } from './ui.js';
 
 let hooks = {};
 let cur = null;           // id orang yang sedang dibuka
@@ -163,9 +164,9 @@ function personBtn(id, sub = '') {
 function linkControls(link) {
   if (!link) return '';
   const ro = canEdit() ? '' : ' disabled';
-  return `<select data-ltype="${esc(link.id)}" aria-label="Jenis hubungan"${ro}>${LINK_TYPES.map(t => `<option value="${t}"${link.type === t ? ' selected' : ''}>${LINK_LABEL[t]}</option>`).join('')}</select>
+  return `<span class="ctl"><select data-ltype="${esc(link.id)}" aria-label="Jenis hubungan"${ro}>${LINK_TYPES.map(t => `<option value="${t}"${link.type === t ? ' selected' : ''}>${LINK_LABEL[t]}</option>`).join('')}</select>
 <label class="inline" title="Disembunyikan dari cetakan dan tampilan biasa"><input type="checkbox" data-lsecret="${esc(link.id)}"${link.secret ? ' checked' : ''}${ro}> rahasia</label>
-<button type="button" class="btn sm ghost" data-unlink="${esc(link.id)}" aria-label="Lepas hubungan"${ro}>${X_ICON}</button>`;
+<button type="button" class="btn sm ghost" data-unlink="${esc(link.id)}" aria-label="Lepas hubungan"${ro}>${X_ICON}</button></span>`;
 }
 
 function relationsHtml() {
@@ -183,8 +184,8 @@ function relationsHtml() {
 <div class="row" style="margin-top:6px"><button type="button" class="btn sm" data-quick="ortu"${ro}>+ Orang tua</button></div>
 <h3>Pasangan</h3><ul class="rel-list">${unions.map(u => {
     const other = u.a === cur ? u.b : u.a;
-    return li(personBtn(other) + `<select data-ustatus="${esc(u.id)}" aria-label="Status pernikahan"${ro}><option value="menikah"${u.status !== 'cerai' ? ' selected' : ''}>Menikah</option><option value="cerai"${u.status === 'cerai' ? ' selected' : ''}>Bercerai</option></select>
-<button type="button" class="btn sm ghost" data-ununion="${esc(u.id)}" aria-label="Hapus catatan pernikahan"${ro}>${X_ICON}</button>`);
+    return li(personBtn(other) + `<span class="ctl"><select data-ustatus="${esc(u.id)}" aria-label="Status pernikahan"${ro}><option value="menikah"${u.status !== 'cerai' ? ' selected' : ''}>Menikah</option><option value="cerai"${u.status === 'cerai' ? ' selected' : ''}>Bercerai</option></select>
+<button type="button" class="btn sm ghost" data-ununion="${esc(u.id)}" aria-label="Hapus catatan pernikahan"${ro}>${X_ICON}</button></span>`);
   }).join('')}${implicit.map(s => li(personBtn(s.id, 'punya anak bersama') + `<button type="button" class="btn sm" data-wed="${esc(s.id)}"${ro}>Catat pernikahan</button>`)).join('')}${!unions.length && !implicit.length ? empty('Belum dicatat.') : ''}</ul>
 <div class="row" style="margin-top:6px"><button type="button" class="btn sm" data-quick="pasangan"${ro}>+ Pasangan</button></div>
 <h3>Anak</h3><ul class="rel-list">${kids.map(l => li(personBtn(l.child) + linkControls(l))).join('') || empty('Belum dicatat.')}</ul>
@@ -249,20 +250,24 @@ ${formHtml()}
   bindForm();
 }
 
+// Pesan undangan pribadi: link form yang tersambung ke orang ini, berisi nama trah dan namanya.
+function personalInvite(p) {
+  const link = inviteUrl(appBase(S.data.meta, { inClaude: inClaude() }), { anchor: cur, wa: S.data.meta.adminWa, trah: S.data.meta.trahName, nama: p.name });
+  return `Halo ${p.nick || p.name}, aku sedang merapikan silsilah ${S.data.meta.trahName || 'keluarga'}. Boleh minta tolong isi data keluargamu (pasangan dan anak) lewat link ini? Isinya nanti terkirim ke aku lewat WhatsApp.\n${link}`;
+}
+
 function moreHtml() {
   const ro = canEdit() ? '' : ' disabled';
   const isRoot = S.data.meta.rootId === cur;
   const p = P();
-  const base = (S.data.meta.appUrl || '').trim().replace(/#.*$/, '');
   const wa = normalizeWa(p.wa);
-  const link = base ? base + inviteHash(cur, S.data.meta.adminWa) : '';
-  const msg = link ? `Halo ${p.nick || p.name}, aku sedang merapikan silsilah ${S.data.meta.trahName || 'keluarga'}. Boleh minta tolong isi data keluargamu (pasangan dan anak) lewat link ini? Isinya nanti terkirim ke aku lewat WhatsApp.\n${link}` : '';
+  const msg = personalInvite(p);
   return `<div class="row">
 ${isRoot ? '<span class="tag ok">Cikal bakal pohon</span>' : `<button type="button" class="btn sm" id="pnRoot"${ro}>Jadikan cikal bakal</button>`}
-${link ? `<a class="btn sm" href="https://wa.me/${wa}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Minta isi data via WA</a><button type="button" class="btn sm" id="pnCopyInv">Salin pesan undangan</button>` : ''}
+<a class="btn sm" href="https://wa.me/${wa}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Minta isi data via WA</a><button type="button" class="btn sm" id="pnCopyInv">Salin pesan undangan</button>
 <button type="button" class="btn sm danger" id="pnDel"${ro}>Hapus orang ini</button>
-</div>${link ? '' : '<p class="hint">Untuk mengirim link isi data, isi dulu alamat web aplikasi di menu Data.</p>'}
-<p class="hint">Dibuat ${esc(new Date(p.createdAt || Date.now()).toLocaleDateString('id-ID'))}. Kepastian: ${esc({ dokumen: 'ada dokumen', cerita: 'cerita keluarga', belum: 'belum pasti' }[p.certainty] || 'cerita keluarga')}.</p>`;
+</div>
+<p class="hint">${p.createdAt > 1e12 ? `Dibuat ${esc(new Date(p.createdAt).toLocaleDateString('id-ID'))}. ` : ''}Kepastian: ${esc({ dokumen: 'ada dokumen', cerita: 'cerita keluarga', belum: 'belum pasti' }[p.certainty] || 'cerita keluarga')}.</p>`;
 }
 
 function refreshParts() {
@@ -319,11 +324,7 @@ function bindParts() {
   const root = $('#pnRoot');
   if (root) root.onclick = () => { S.store.setMeta({ rootId: cur }); S.tree.fitted = false; toast('Pohon sekarang digambar dari orang ini.'); };
   const cp = $('#pnCopyInv');
-  if (cp) cp.onclick = () => {
-    const p = P();
-    const base = (S.data.meta.appUrl || '').trim().replace(/#.*$/, '');
-    copyText(`Halo ${p.nick || p.name}, aku sedang merapikan silsilah ${S.data.meta.trahName || 'keluarga'}. Boleh minta tolong isi data keluargamu (pasangan dan anak) lewat link ini? Isinya nanti terkirim ke aku lewat WhatsApp.\n${base + inviteHash(cur, S.data.meta.adminWa)}`, 'Pesan undangan tersalin.');
-  };
+  if (cp) cp.onclick = () => copyText(personalInvite(P()), 'Pesan undangan tersalin.');
   $('#pnDel').onclick = async () => {
     const p = P();
     const ok = await ask({ title: `Hapus ${displayName(p)}?`, body: 'Orang ini beserta semua hubungan orang tua, anak, dan pernikahannya akan dihapus. Anak-anaknya tetap ada.', ok: 'Hapus', danger: true });

@@ -34,13 +34,15 @@ export function derive() {
 
 export const canEdit = () => !!S.store?.canEdit();
 
+// Di mode contoh, pilihan "ini saya" dan cabang yang dilipat tidak disimpan supaya tidak menimpa pilihan
+// untuk data sendiri.
 export function setEgo(id) {
   S.ego = id || null;
-  lsSet('silsilah.ego', id || '');
+  if (!S.store?.demo) lsSet('silsilah.ego', id || '');
 }
 
 export function saveCollapsed() {
-  lsSet('silsilah.collapsed', JSON.stringify([...S.collapsed]));
+  if (!S.store?.demo) lsSet('silsilah.collapsed', JSON.stringify([...S.collapsed]));
 }
 
 export function label(id) {

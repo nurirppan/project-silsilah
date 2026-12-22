@@ -1,12 +1,13 @@
 // Tampilan pohon: kartu per orang, garis keturunan, geser/zoom, cari, mode daftar, layar awal.
 
 import { esc } from './util.js';
-import { displayName, lifeYears, isDead, trahChildren, displaySpouses, sampleData } from './model.js';
+import { displayName, lifeYears, isDead, trahChildren, displaySpouses } from './model.js';
+import { demoData } from './demo.js';
 import { layoutTree, branchColor, SIZES } from './layout.js';
 import { relateAll } from './kinship.js';
 import { cmpNum } from './exports.js';
 import { S, canEdit, saveCollapsed, addPerson, label } from './state.js';
-import { $, $$, attachPicker, toast } from './ui.js';
+import { $, $$, attachPicker, toast, inClaude } from './ui.js';
 import { lsSet } from './store.js';
 import { uid } from './util.js';
 
@@ -129,6 +130,7 @@ function renderEmpty() {
     el.innerHTML = `<h1>Memuat silsilah…</h1><p class="lead">${S.store?.state?.slow ? 'Data tersimpan belum terjangkau. Aplikasi terus mencoba menyambung.' : 'Sebentar, data yang tersimpan sedang dibuka.'}</p>`;
     return;
   }
+  const web = !inClaude();
   el.innerHTML = `<h1>Mulai silsilah keluargamu</h1>
 <p class="lead">Mulai dari cikal bakal trah, yaitu leluhur tertua yang mau dijadikan pangkal. Setelah itu tambahkan anak-anaknya satu per satu, atau minta kerabat mengisi sendiri lewat WhatsApp.</p>
 ${loading ? '<p class="callout">Memuat data yang tersimpan…</p>' : ''}
@@ -142,10 +144,16 @@ ${ro ? '<p class="callout warn">Kamu hanya bisa melihat halaman ini. Data keluar
   </div>
 </form>
 <div class="row">
-  <button class="btn" type="button" id="loadSample" ${loading || ro ? 'disabled' : ''}>Lihat contoh: Trah Mbah Karto</button>
+  ${web ? '<a class="btn" href="?demo#pohon" id="openDemo">Lihat contoh: Trah Mbah Karto</a>' : `<button class="btn" type="button" id="loadSample" ${loading || ro ? 'disabled' : ''}>Lihat contoh: Trah Mbah Karto</button>`}
   <a class="btn ghost" href="#data">Pulihkan cadangan atau impor GEDCOM</a>
 </div>
-<p class="hint" style="margin-top:14px">Data contoh berisi keluarga fiktif. Bisa dihapus kapan saja dari menu Data.</p>`;
+<p class="hint" style="margin-top:14px">${web ? 'Contoh dibuka terpisah berisi keluarga fiktif, jadi data di browser ini tidak berubah.' : 'Data contoh berisi keluarga fiktif. Bisa dihapus kapan saja dari menu Data.'}</p>
+${web ? `<div class="box feat"><h2>Yang bisa dilakukan</h2><ul>
+<li><b>Pohon trah bernomor.</b> Tiap keturunan dapat nomor seperti 1.3.2, berwarna per cabang, bisa dicari dengan ejaan lama.</li>
+<li><b>Sebutan kekerabatan.</b> Pakdhe, Paklik, Mbah Buyut, ipar, besan, sampai mindhoan, dalam bahasa Indonesia dan Jawa.</li>
+<li><b>Kerabat mengisi sendiri lewat WhatsApp.</b> Kirim link, mereka isi form, hasilnya datang sebagai pesan WA yang tinggal ditempel dan ditinjau.</li>
+<li><b>Siap untuk reuni.</b> Spanduk pohon, name tag ber-QR, buku trah, serta jadwal haul dan selamatan.</li>
+</ul><p class="hint">Data tersimpan di browser ini saja dan tidak dikirim ke server mana pun. Unduh cadangan secara berkala dari menu Data.</p></div>` : ''}`;
   let g = 'L';
   $$('#startG button', el).forEach(b => b.onclick = () => { g = b.dataset.g; $$('#startG button', el).forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
   $('#startForm', el).onsubmit = e => {
@@ -155,9 +163,10 @@ ${ro ? '<p class="callout warn">Kamu hanya bisa melihat halaman ini. Data keluar
     const id = addPerson({ name, gender: g, certainty: 'cerita' });
     if (id) { S.store.setMeta({ rootId: id, trahName: S.data.meta.trahName || `Trah ${name}` }); S.sel = id; hooks.openPanel?.(id); }
   };
-  $('#loadSample', el).onclick = async () => {
+  const ls = $('#loadSample', el);
+  if (ls) ls.onclick = async () => {
     if (!canEdit()) return;
-    const d = sampleData(() => uid());
+    const d = demoData(() => uid());
     await S.store.replaceAll(d);
     S.tree.fitted = false;
     toast('Data contoh dimuat. Ini keluarga fiktif.');

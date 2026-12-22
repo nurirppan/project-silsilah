@@ -385,7 +385,7 @@ export function nameTagsHtml(data, opts = {}) {
   const { num } = printContext(data);
   const rows = tagPeople(data, opts);
   const title = data.meta.trahName || 'Silsilah keluarga';
-  const base = (data.meta.appUrl || '').trim().replace(/#.*$/, '');
+  const base = String(opts.base || data.meta.appUrl || '').trim().replace(/#.*$/, '');
   const cards = rows.map(r => {
     const p = data.people[r.id];
     const col = branchColor(r.branch);

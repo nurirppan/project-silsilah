@@ -5,9 +5,10 @@ import { makePayload, composeMessage, parseInviteHash } from './intake.js';
 import { S, canEdit } from './state.js';
 import { $, $$, toast, copyText } from './ui.js';
 import { lsGet, lsSet, lsDel } from './store.js';
+import { inviteQuery } from './links.js';
 
 let draft = null;
-let route = { anchor: '', wa: '' };
+let route = { anchor: '', wa: '', trah: '', nama: '' };
 const blank = () => ({ self: { n: '', k: '', g: '', b: '', bp: '' }, f: '', m: '', p: [{ n: '', b: '', d: false }], c: [{ n: '', g: '', b: '', d: false }], t: '', ok: false });
 
 export const isiState = () => draft;
@@ -31,12 +32,16 @@ function rowsHtml(kind) {
 }
 
 export function renderIsi(hash) {
-  route = parseInviteHash(hash) || { anchor: '', wa: '' };
+  route = { ...(parseInviteHash(hash) || { anchor: '', wa: '' }), ...inviteQuery(location.search) };
   if (!draft) { try { draft = JSON.parse(lsGet('silsilah.isi') || 'null'); } catch { draft = null; } }
   if (!draft || !draft.self) draft = blank();
+  // Link pribadi membawa nama orang yang dituju: isikan kalau form masih kosong.
+  if (route.nama && !draft.self.n) draft.self.n = route.nama;
   const s = draft.self;
-  $('#isiPage').innerHTML = `<h1>Isi data keluarga</h1>
-<p class="lead">Isian ini akan dikirim lewat WhatsApp ke pengelola silsilah keluargamu. Aplikasi ini tidak mengirim atau menyimpan isianmu ke server mana pun.${route.anchor ? ' Link ini khusus untukmu dari pengelola silsilah.' : ''}</p>
+  const trah = S.data.meta.trahName || route.trah;
+  const forWho = route.anchor && route.nama ? ` Link ini dikirim pengelola silsilah untuk ${esc(route.nama)}; kalau kamu orang lain, ganti namanya.` : route.anchor ? ' Link ini khusus untukmu dari pengelola silsilah.' : '';
+  $('#isiPage').innerHTML = `<h1>Isi data keluarga${trah ? `<small class="trah">${esc(trah)}</small>` : ''}</h1>
+<p class="lead">Isian ini akan dikirim lewat WhatsApp ke pengelola silsilah keluargamu. Aplikasi ini tidak mengirim atau menyimpan isianmu ke server mana pun.${forWho}</p>
 <form id="isiForm" autocomplete="off" novalidate>
 <fieldset><legend>Data diri</legend>
   <label for="isi-n">Nama lengkap</label><input type="text" id="isi-n" value="${esc(s.n)}" required>
@@ -116,7 +121,7 @@ function bind() {
         spouses: draft.p, children: draft.c, note: draft.t, consent: draft.ok,
       });
     } catch (x) { err.textContent = x.message; err.hidden = false; return; }
-    const msg = composeMessage(payload, S.data.meta.trahName);
+    const msg = composeMessage(payload, S.data.meta.trahName || route.trah);
     const out = $('#isiOut');
     const adminHere = canEdit() && Object.keys(S.data.people).length > 0;
     out.innerHTML = `<div class="box"><h2>Pesan siap dikirim</h2>

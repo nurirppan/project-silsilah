@@ -11,9 +11,12 @@ export function emptyData() {
   return { meta: { trahName: '', rootId: '', culture: 'jw', appUrl: '' }, people: {}, links: {}, unions: {}, inbox: {} };
 }
 
+// Gelar belakang ditulis dengan koma sesuai kebiasaan Indonesia: "Djoko Santoso, S.H.".
 export function displayName(p) {
   if (!p) return '';
-  return [p.pre, p.name, p.post].filter(Boolean).join(' ').replace(/\s+,/g, ',').trim() || '(tanpa nama)';
+  const base = [p.pre, p.name].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+  const post = String(p.post || '').replace(/^[\s,]+/, '').trim();
+  return (base && post ? `${base}, ${post}` : base || post) || '(tanpa nama)';
 }
 
 export function shortName(p) {

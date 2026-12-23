@@ -1,10 +1,12 @@
 # Silsilah keluarga
 
+> **Repo ini sudah tidak dikembangkan.** Sejak 23 Desember 2026, kode aplikasinya dilanjutkan di repo lain. Isi repo ini dibiarkan sebagai arsip.
+
 [![Tes](https://github.com/nurirppan/project-silsilah/actions/workflows/tes.yml/badge.svg)](https://github.com/nurirppan/project-silsilah/actions/workflows/tes.yml)
 
 Aplikasi web untuk menyusun pohon trah keluarga Indonesia. Pohonnya bernomor, bisa menjawab "aku manggil dia apa?" dalam bahasa Indonesia dan Jawa, mengumpulkan data kerabat lewat WhatsApp, dan menyiapkan cetakan untuk halal bihalal atau reuni trah.
 
-**Coba langsung:** [contoh Trah Mbah Karto](https://nurirppan.github.io/project-silsilah/?demo) (data fiktif) · [mulai silsilah sendiri](https://nurirppan.github.io/project-silsilah/)
+**Coba di komputer:** jalankan `npm start`, lalu buka `http://localhost:8000/?demo` untuk melihat contoh Trah Mbah Karto yang datanya fiktif.
 
 Aplikasinya statis (HTML, CSS, JavaScript modul): tanpa server, tanpa akun, tanpa langkah build. Bisa dipasang di layar utama HP dan tetap jalan tanpa sinyal.
 
